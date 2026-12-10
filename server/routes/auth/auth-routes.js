@@ -20,4 +20,18 @@ router.get("/check-auth", authMiddleware, (req, res) => {
   });
 });
 
+// router.get("/check-auth", (req, res) => {
+//   const user = {
+//     id: '66c7109bbcf428d981f05f1c',
+//     userName: "demo1",
+//     email: "demo1@gmail.com",
+//   };
+
+//   res.status(200).json({
+//     success: true,
+//     message: "Authenticated user!",
+//     user,
+//   });
+// });
+
 module.exports = router;

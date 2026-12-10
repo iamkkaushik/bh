@@ -27,8 +27,9 @@ const addToCart = async (req, res) => {
       cart = new Cart({ userId, items: [] });
     }
 
+    // SAFETY FIX: Added ?. before toString() to prevent 500 crash on deleted products
     const findCurrentProductIndex = cart.items.findIndex(
-      (item) => item.productId.toString() === productId
+      (item) => item.productId?.toString() === productId
     );
 
     if (findCurrentProductIndex === -1) {
@@ -58,13 +59,13 @@ const fetchCartItems = async (req, res) => {
     if (!userId) {
       return res.status(400).json({
         success: false,
-        message: "User id is manadatory!",
+        message: "User id is mandatory!",
       });
     }
 
     const cart = await Cart.findOne({ userId }).populate({
       path: "items.productId",
-      select: "image title price salePrice",
+      select: "images image title price salePrice", 
     });
 
     if (!cart) {
@@ -85,7 +86,7 @@ const fetchCartItems = async (req, res) => {
 
     const populateCartItems = validItems.map((item) => ({
       productId: item.productId._id,
-      image: item.productId.image,
+      image: item.productId.images?.[0] || item.productId.image, 
       title: item.productId.title,
       price: item.productId.price,
       salePrice: item.productId.salePrice,
@@ -103,7 +104,7 @@ const fetchCartItems = async (req, res) => {
     console.log(error);
     res.status(500).json({
       success: false,
-      message: "Error",
+      message: "Error fetching cart items",
     });
   }
 };
@@ -127,8 +128,9 @@ const updateCartItemQty = async (req, res) => {
       });
     }
 
+    // SAFETY FIX: Added ?. before toString()
     const findCurrentProductIndex = cart.items.findIndex(
-      (item) => item.productId.toString() === productId
+      (item) => item.productId?.toString() === productId
     );
 
     if (findCurrentProductIndex === -1) {
@@ -143,12 +145,14 @@ const updateCartItemQty = async (req, res) => {
 
     await cart.populate({
       path: "items.productId",
-      select: "image title price salePrice",
+      // FIX: Added 'images' and removed typo 'price price'
+      select: "images image title price salePrice",
     });
 
     const populateCartItems = cart.items.map((item) => ({
       productId: item.productId ? item.productId._id : null,
-      image: item.productId ? item.productId.image : null,
+      // FIX: Grab first image from the array
+      image: item.productId ? (item.productId.images?.[0] || item.productId.image) : null,
       title: item.productId ? item.productId.title : "Product not found",
       price: item.productId ? item.productId.price : null,
       salePrice: item.productId ? item.productId.salePrice : null,
@@ -183,7 +187,8 @@ const deleteCartItem = async (req, res) => {
 
     const cart = await Cart.findOne({ userId }).populate({
       path: "items.productId",
-      select: "image title price salePrice",
+      // FIX: Added 'images' to the select string
+      select: "images image title price salePrice",
     });
 
     if (!cart) {
@@ -193,20 +198,23 @@ const deleteCartItem = async (req, res) => {
       });
     }
 
+    // SAFETY FIX: Added ?. before _id and toString()
     cart.items = cart.items.filter(
-      (item) => item.productId._id.toString() !== productId
+      (item) => item.productId?._id?.toString() !== productId
     );
 
     await cart.save();
 
     await cart.populate({
       path: "items.productId",
-      select: "image title price salePrice",
+      // FIX: Added 'images' to the select string
+      select: "images image title price salePrice",
     });
 
     const populateCartItems = cart.items.map((item) => ({
       productId: item.productId ? item.productId._id : null,
-      image: item.productId ? item.productId.image : null,
+      // FIX: Grab first image from the array
+      image: item.productId ? (item.productId.images?.[0] || item.productId.image) : null,
       title: item.productId ? item.productId.title : "Product not found",
       price: item.productId ? item.productId.price : null,
       salePrice: item.productId ? item.productId.salePrice : null,

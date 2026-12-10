@@ -3,6 +3,98 @@ const Order = require("../../models/Order");
 const Cart = require("../../models/Cart");
 const Product = require("../../models/Product");
 
+// const createOrder = async (req, res) => {
+//   try {
+//     const {
+//       userId,
+//       cartItems,
+//       addressInfo,
+//       orderStatus,
+//       paymentMethod,
+//       paymentStatus,
+//       totalAmount,
+//       orderDate,
+//       orderUpdateDate,
+//       paymentId,
+//       payerId,
+//       cartId,
+//     } = req.body;
+
+//     const create_payment_json = {
+//       intent: "sale",
+//       payer: {
+//         payment_method: "paypal",
+//       },
+//       redirect_urls: {
+//         return_url: "http://localhost:5173/shop/paypal-return",
+//         cancel_url: "http://localhost:5173/shop/paypal-cancel",
+//       },
+//       transactions: [
+//         {
+//           item_list: {
+//             items: cartItems.map((item) => ({
+//               name: item.title,
+//               sku: item.productId,
+//               price: item.price.toFixed(2),
+//               currency: "USD",
+//               quantity: item.quantity,
+//             })),
+//           },
+//           amount: {
+//             currency: "USD",
+//             total: totalAmount.toFixed(2),
+//           },
+//           description: "description",
+//         },
+//       ],
+//     };
+
+//     paypal.payment.create(create_payment_json, async (error, paymentInfo) => {
+//       if (error) {
+//         console.log(error);
+
+//         return res.status(500).json({
+//           success: false,
+//           message: "Error while creating paypal payment",
+//         });
+//       } else {
+//         const newlyCreatedOrder = new Order({
+//           userId,
+//           cartId,
+//           cartItems,
+//           addressInfo,
+//           orderStatus,
+//           paymentMethod,
+//           paymentStatus,
+//           totalAmount,
+//           orderDate,
+//           orderUpdateDate,
+//           paymentId,
+//           payerId,
+//         });
+
+//         await newlyCreatedOrder.save();
+
+//         const approvalURL = paymentInfo.links.find(
+//           (link) => link.rel === "approval_url"
+//         ).href;
+
+//         res.status(201).json({
+//           success: true,
+//           approvalURL,
+//           orderId: newlyCreatedOrder._id,
+//         });
+//       }
+//     });
+//   } catch (e) {
+//     console.log(e);
+//     res.status(500).json({
+//       success: false,
+//       message: "Some error occured!",
+//     });
+//   }
+// };
+
 const createOrder = async (req, res) => {
   try {
     const {
@@ -33,25 +125,32 @@ const createOrder = async (req, res) => {
         {
           item_list: {
             items: cartItems.map((item) => ({
-              name: item.title,
-              sku: item.productId,
-              price: item.price.toFixed(2),
+              // FIX: Limit title length to prevent PayPal rejection
+              name: item.title ? item.title.substring(0, 120) : "Product", 
+              sku: item.productId ? item.productId.toString() : "sku",
+              // FIX: Safely convert to number before running toFixed()
+              price: Number(item.price).toFixed(2), 
               currency: "USD",
               quantity: item.quantity,
             })),
           },
           amount: {
             currency: "USD",
-            total: totalAmount.toFixed(2),
+            // FIX: Safely convert to number before running toFixed()
+            total: Number(totalAmount).toFixed(2), 
           },
-          description: "description",
+          description: "Ecommerce Order Purchase",
         },
       ],
     };
 
     paypal.payment.create(create_payment_json, async (error, paymentInfo) => {
       if (error) {
-        console.log(error);
+        // FIX: Deeply log the PayPal API error to your backend terminal
+        console.error(
+          "PayPal Error Details:", 
+          error.response ? JSON.stringify(error.response.details, null, 2) : error
+        );
 
         return res.status(500).json({
           success: false,
@@ -87,7 +186,7 @@ const createOrder = async (req, res) => {
       }
     });
   } catch (e) {
-    console.log(e);
+    console.error("Server Crash:", e);
     res.status(500).json({
       success: false,
       message: "Some error occured!",

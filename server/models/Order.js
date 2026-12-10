@@ -24,6 +24,10 @@ const OrderSchema = new mongoose.Schema({
   paymentMethod: String,
   paymentStatus: String,
   totalAmount: Number,
+  discountApplied: {
+    type: Number,
+    default: 0
+  },
   orderDate: Date,
   orderUpdateDate: Date,
   paymentId: String,
