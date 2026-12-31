@@ -1574,7 +1574,8 @@ export function CartScreen({ navigation, route }) {
             ) : (
               <Card>
                 <Text style={s.filterTitle}>PICKUP LOCATION</Text>
-                <Text style={s.addrLine}>Bhadra Disposable Products</Text>
+                <Text style={s.addrLine}>Apna Disposables</Text>
+                <Note>Bhadra Cottage Industries</Note>
                 <Note>15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012</Note>
                 <Button
                   secondary
@@ -2226,7 +2227,8 @@ export function CheckoutScreen({ navigation, route }) {
       ) : (
         <Card>
           <Text style={s.filterTitle}>PICKUP LOCATION</Text>
-          <Text style={s.addrLine}>Bhadra Disposable Products</Text>
+          <Text style={s.addrLine}>Apna Disposables</Text>
+          <Note>Bhadra Cottage Industries</Note>
           <Note>15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012</Note>
           <Button
             secondary
@@ -2468,7 +2470,8 @@ export function OrderDetailsScreen({ route, navigation }) {
           <Heading>{order.fulfillmentMethod === 'pickup' ? 'Pickup Details' : 'Delivery Details'}</Heading>
           {order.fulfillmentMethod === 'pickup' ? (
             <>
-              <Text style={s.addrLine}>Bhadra Disposable Products</Text>
+              <Text style={s.addrLine}>Apna Disposables</Text>
+              <Note>Bhadra Cottage Industries</Note>
               <Note>{order.fulfillment?.storeAddress || '15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012'}</Note>
               <Note>Collect from the store after your order is confirmed.</Note>
             </>
