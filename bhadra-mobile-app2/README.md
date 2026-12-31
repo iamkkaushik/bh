@@ -22,14 +22,31 @@ The active native screens are in `src/screens/CommerceScreens.js`; earlier
 screen files are retained but are no longer registered in `App.js`.
 Pricing uses real quantity tiers, never invented discounts. Cart quantity
 inputs support a temporary empty draft and commit on blur or submit.
-Checkout uses saved server addresses, terms consent, and the current COD order
-endpoint. Porter charges are separate; no invented flat shipping charge or
-free-delivery threshold is applied. For online checkout the app opens the website
-in the browser, where customers must sign in separately to the same account and
-check their cart. Existing online orders are handled on the website's My Orders
-page; customers should not create a replacement order. Only the backend's
-payment-status endpoint can confirm success. Check the order before retrying an
-interrupted submission or payment.
+Checkout uses saved server addresses, terms consent, online Paytm payment, home
+delivery or free store pickup. COD is disabled. Porter charges are separate; no
+invented flat shipping charge or free-delivery threshold is applied. The
+customer can edit quantities directly in checkout. Existing online orders can be
+paid and checked inside the app; the backend payment-status endpoint is
+authoritative. Check My Orders before retrying an interrupted payment.
+
+## Google Maps setup
+
+Address entry uses native Google Maps with a draggable exact-delivery pin and
+current-location permission. Store pickup uses a fixed pin read from the backend.
+Create separate Maps keys restricted for Android and iOS. Android must be
+restricted to package `in.bhadracottage.app` plus the Play app-signing SHA-1;
+iOS must be restricted to bundle `in.bhadracottage.app`.
+
+Configure these values as EAS build secrets:
+
+```text
+GOOGLE_MAPS_ANDROID_API_KEY
+GOOGLE_MAPS_IOS_API_KEY
+```
+
+`app.config.js` injects the keys into the native Android/iOS configuration.
+Never commit either key. A new native build is required after changing these
+values; Expo Go will not include the configured native Maps SDK.
 
 ## Google sign-in setup
 
@@ -69,7 +86,7 @@ signed APK/AAB or a device test.
 
 Before a Play update, verify the current testing release, signing certificate,
 account/session persistence, native Google sign-in, guest merge, cart quantity
-editing, addresses, COD cancellation, and Paytm on a test device. Do not make
+editing, exact address pins, store pickup, and Paytm on a test device. Do not make
 real payments for automated validation.
 
 The local display version is `1.0.19`. EAS uses remote Android version codes and

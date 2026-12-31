@@ -16,6 +16,7 @@ import {
 import { getProductImage } from '../utils/imageUtils';
 import { startNativePaytmPayment } from '../utils/paytm';
 import * as Location from 'expo-location';
+import NativeLocationMap from '../components/NativeLocationMap';
 import {
   Button, Card, Chip, cardTint, colors, Field, Heading, Loading, money, Note, Page, ProductCard,
   Quantity, report, SectionHeader, ui,
@@ -46,6 +47,18 @@ async function openStoreDirections() {
   } catch {
     await openDirections({ address: STORE_ADDRESS });
   }
+}
+
+function StorePickupMap() {
+  const resource = useRemote('/shop/delivery/store-location', true);
+  return (
+    <NativeLocationMap
+      latitude={resource.data?.latitude}
+      longitude={resource.data?.longitude}
+      fixedLabel
+      compact
+    />
+  );
 }
 
 const TRUST_BADGES = [
@@ -1586,6 +1599,24 @@ export function CartScreen({ navigation, route }) {
                     </TouchableOpacity>
                   );
                 })}
+                {selectedAddress &&
+                  Number.isFinite(Number(selectedAddress.latitude)) &&
+                  Number.isFinite(Number(selectedAddress.longitude)) && (
+                    <Card>
+                      <NativeLocationMap
+                        latitude={selectedAddress.latitude}
+                        longitude={selectedAddress.longitude}
+                        compact
+                      />
+                      <Button
+                        secondary
+                        compact
+                        title="Open delivery directions"
+                        icon="map-outline"
+                        onPress={() => openDirections(selectedAddress).catch(report)}
+                      />
+                    </Card>
+                  )}
                 <DeliveryStatus pin={selectedPin} delivery={delivery} />
                 {!addresses.loading && !(addresses.data || []).length && (
                   <Card>
@@ -1601,6 +1632,7 @@ export function CartScreen({ navigation, route }) {
                 <Text style={s.addrLine}>Apna Disposables</Text>
                 <Note>Bhadra Cottage Industries</Note>
                 <Note>{STORE_ADDRESS}</Note>
+                <StorePickupMap />
                 <Button
                   secondary
                   compact
@@ -2012,6 +2044,13 @@ export function SavedAddressesScreen({ navigation, route }) {
             keyboardType={['pincode', 'phone'].includes(key) ? 'number-pad' : 'default'}
           />
         ))}
+        <NativeLocationMap
+          latitude={form.latitude}
+          longitude={form.longitude}
+          onChange={(latitude, longitude) => setForm(current => ({ ...current, latitude, longitude }))}
+          draggable
+          compact
+        />
         <Button title={busy ? 'Saving…' : 'Save address'} disabled={busy} onPress={save} />
         {editId && <Button secondary compact title="Cancel editing" onPress={() => { setEditId(null); setForm(emptyAddress); }} />}
       </Card>
@@ -2299,6 +2338,24 @@ export function CheckoutScreen({ navigation, route }) {
               </TouchableOpacity>
             );
           })}
+          {selectedAddress &&
+            Number.isFinite(Number(selectedAddress.latitude)) &&
+            Number.isFinite(Number(selectedAddress.longitude)) && (
+              <Card>
+                <NativeLocationMap
+                  latitude={selectedAddress.latitude}
+                  longitude={selectedAddress.longitude}
+                  compact
+                />
+                <Button
+                  secondary
+                  compact
+                  title="Open delivery directions"
+                  icon="map-outline"
+                  onPress={() => openDirections(selectedAddress).catch(report)}
+                />
+              </Card>
+            )}
           <DeliveryStatus pin={selectedPin} delivery={delivery} />
           {!addresses.loading && !(addresses.data || []).length && (
             <Card>
@@ -2314,6 +2371,7 @@ export function CheckoutScreen({ navigation, route }) {
           <Text style={s.addrLine}>Apna Disposables</Text>
           <Note>Bhadra Cottage Industries</Note>
           <Note>{STORE_ADDRESS}</Note>
+          <StorePickupMap />
           <Button
             secondary
             compact
@@ -2561,6 +2619,12 @@ export function OrderDetailsScreen({ route, navigation }) {
               <Note>Bhadra Cottage Industries</Note>
               <Note>{order.fulfillment?.storeAddress || STORE_ADDRESS}</Note>
               <Note>Collect from the store after your order is confirmed.</Note>
+              <NativeLocationMap
+                latitude={order.addressInfo?.latitude}
+                longitude={order.addressInfo?.longitude}
+                fixedLabel
+                compact
+              />
               <Button
                 secondary
                 compact

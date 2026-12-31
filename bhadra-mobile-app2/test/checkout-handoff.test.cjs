@@ -111,6 +111,7 @@ function harness({ user = { id: 'user1', userName: 'Test User', email: 'test@exa
     };
     if (name === '../components/CommerceUI') return ui;
     if (name === '../components/GoogleSignInButton') return { __esModule: true, default: () => null };
+    if (name === '../components/NativeLocationMap') return { __esModule: true, default: () => null };
     throw new Error(`Unexpected dependency ${name}`);
   };
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'screens', 'CommerceScreens.js'), 'utf8');
