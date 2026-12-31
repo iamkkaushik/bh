@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "module": "esnext",
+    "target": "es2022",
+    "skipLibCheck": true
+  },
+  "include": ["App.js", "src/components/*.js", "src/context/*.js", "src/utils/*.js", "src/screens/CommerceScreens.js"]
+}
