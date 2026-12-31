@@ -399,7 +399,7 @@ function AppFooter({ navigation }) {
       </View>
 
       <Text style={s.footerDesc}>
-        Retail &amp; wholesale supplier of eco-friendly and conventional disposables. Delivery across Hyderabad &amp; nearby areas via Porter — we aim to deliver within 1 day, subject to product and vehicle availability.
+        Retail &amp; wholesale supplier of eco-friendly and conventional disposables. Delivery within 1 business day, subject to order approval, stock, route and Porter availability.
       </Text>
 
       <View style={s.footerCols}>
@@ -2449,7 +2449,7 @@ export function OrderDetailsScreen({ route, navigation }) {
           {order.orderStatus === 'cancelled' ? (
             <Note style={{ color: colors.red }}>This order has been cancelled. Do not make another payment.</Note>
           ) : (
-            <Note>We aim to deliver within 1 day, subject to product and Porter vehicle availability.</Note>
+            <Note>Delivery within 1 business day, subject to order approval, stock, route and Porter availability.</Note>
           )}
           <Button secondary compact title="Refresh order" icon="refresh-outline" disabled={busy} onPress={resource.load} />
         </Card>
@@ -2608,7 +2608,7 @@ export function NotificationsScreen({ navigation }) {
           <View style={{ flex: 1 }}>
             <Text style={s.addrLine}>Welcome to Apna Disposables</Text>
             <Note style={{ marginBottom: 0 }}>
-              Order confirmations, Porter delivery estimates, and store updates appear here. We aim to deliver within 1 day across Hyderabad.
+              Order confirmations, Porter delivery estimates, and store updates appear here. Delivery within 1 business day, subject to availability.
             </Note>
           </View>
         </View>
