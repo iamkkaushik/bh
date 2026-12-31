@@ -104,6 +104,11 @@ function harness({ user = { id: 'user1', userName: 'Test User', email: 'test@exa
     if (name === '../utils/paytm') return {
       startNativePaytmPayment: async session => { paytmCalls.push(session); return { STATUS: 'TXN_SUCCESS' }; },
     };
+    if (name === 'expo-location') return {
+      Accuracy: { BestForNavigation: 6 },
+      requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+      getCurrentPositionAsync: async () => ({ coords: { latitude: 17.37, longitude: 78.48 } }),
+    };
     if (name === '../components/CommerceUI') return ui;
     if (name === '../components/GoogleSignInButton') return { __esModule: true, default: () => null };
     throw new Error(`Unexpected dependency ${name}`);

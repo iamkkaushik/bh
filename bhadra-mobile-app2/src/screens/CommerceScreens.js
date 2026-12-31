@@ -15,6 +15,7 @@ import {
 } from '../utils/commerce';
 import { getProductImage } from '../utils/imageUtils';
 import { startNativePaytmPayment } from '../utils/paytm';
+import * as Location from 'expo-location';
 import {
   Button, Card, Chip, cardTint, colors, Field, Heading, Loading, money, Note, Page, ProductCard,
   Quantity, report, SectionHeader, ui,
@@ -23,6 +24,29 @@ import GoogleSignInButton from '../components/GoogleSignInButton';
 
 const PAYTM_MODE = 'production';
 const DEFAULT_FEATURED_COUNT = 6;
+const STORE_ADDRESS = '15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012';
+
+async function openDirections(address) {
+  const latitude = Number(address?.latitude);
+  const longitude = Number(address?.longitude);
+  const destination = Number.isFinite(latitude) && Number.isFinite(longitude)
+    ? `${latitude},${longitude}`
+    : [address?.address, address?.city, address?.pincode].filter(Boolean).join(', ');
+  await Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`);
+}
+
+async function openStoreDirections() {
+  try {
+    const result = await api('/shop/delivery/store-location', { method: 'GET' });
+    await openDirections({
+      address: STORE_ADDRESS,
+      latitude: result?.data?.latitude,
+      longitude: result?.data?.longitude,
+    });
+  } catch {
+    await openDirections({ address: STORE_ADDRESS });
+  }
+}
 
 const TRUST_BADGES = [
   { icon: 'bicycle-outline', title: 'Fast Delivery', sub: 'Hyderabad Porter' },
@@ -1576,13 +1600,13 @@ export function CartScreen({ navigation, route }) {
                 <Text style={s.filterTitle}>PICKUP LOCATION</Text>
                 <Text style={s.addrLine}>Apna Disposables</Text>
                 <Note>Bhadra Cottage Industries</Note>
-                <Note>15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012</Note>
+                <Note>{STORE_ADDRESS}</Note>
                 <Button
                   secondary
                   compact
                   title="Open in Maps"
                   icon="map-outline"
-                  onPress={() => Linking.openURL('https://www.google.com/maps/search/?api=1&query=15-5-666%2F1%2C+Ashok+Bazar%2C+Afzal+Gunj%2C+Hyderabad+500012').catch(report)}
+                  onPress={() => openStoreDirections().catch(report)}
                 />
               </Card>
             )}
@@ -1845,7 +1869,16 @@ export function RegisterScreen({ navigation, route }) {
 }
 
 // ── SAVED ADDRESSES SCREEN ────────────────────────────────────────────────────
-const emptyAddress = { address: '', city: 'Hyderabad', pincode: '', phone: '', notes: '' };
+const addressFields = ['address', 'city', 'pincode', 'phone', 'notes'];
+const emptyAddress = {
+  address: '',
+  city: 'Hyderabad',
+  pincode: '',
+  phone: '',
+  notes: '',
+  latitude: null,
+  longitude: null,
+};
 export function SavedAddressesScreen({ navigation, route }) {
   const { user } = useCart();
   const resource = useRemote(user?.id ? `/shop/address/get/${user.id}` : null, true);
@@ -1853,6 +1886,27 @@ export function SavedAddressesScreen({ navigation, route }) {
   const [editId, setEditId] = useState(null);
   const [busy, setBusy] = useState(false);
   const returnTo = route?.params?.returnTo;
+
+  async function useCurrentLocation() {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (permission.status !== 'granted') {
+      Alert.alert('Location permission needed', 'Allow location access to save your exact delivery pin, or save the text address only.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.BestForNavigation });
+      setForm(current => ({
+        ...current,
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      }));
+    } catch (failure) {
+      Alert.alert('Could not find location', failure.message || 'Try again near an open window or outside.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save() {
     if (!/^\d{6}$/.test(form.pincode) || !/^[6-9]\d{9}$/.test(form.phone) || !form.address.trim() || !form.city.trim()) {
@@ -1905,11 +1959,25 @@ export function SavedAddressesScreen({ navigation, route }) {
               <Text style={s.addrLine}>{address.address}</Text>
               <Note>{address.city} — {address.pincode}</Note>
               <Note>Phone: {address.phone}{address.notes ? ` · ${address.notes}` : ''}</Note>
+              {Number.isFinite(Number(address.latitude)) && Number.isFinite(Number(address.longitude)) ? (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => openDirections(address).catch(report)}
+                  style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                >
+                  <Text style={{ fontSize: 12, color: colors.green, fontWeight: '700' }}>Exact map pin saved · Open directions</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Edit"
                 disabled={busy} style={s.iconPill}
-                onPress={() => { setForm(Object.fromEntries(Object.keys(emptyAddress).map(key => [key, address[key] || '']))); setEditId(address._id); }}>
+                onPress={() => {
+                  setForm({
+                    ...Object.fromEntries(Object.keys(emptyAddress).map(key => [key, address[key] ?? emptyAddress[key]])),
+                  });
+                  setEditId(address._id);
+                }}>
                 <Ionicons name="create-outline" size={17} color={colors.green} />
               </TouchableOpacity>
               <TouchableOpacity activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Delete"
@@ -1922,7 +1990,20 @@ export function SavedAddressesScreen({ navigation, route }) {
       ))}
       <Card>
         <Heading>{editId ? 'Edit address' : 'Add new address'}</Heading>
-        {Object.keys(emptyAddress).map(key => (
+        <View style={{ marginBottom: 10 }}>
+          <Button
+            secondary
+            compact
+            title={Number.isFinite(Number(form.latitude)) ? 'Exact map pin saved · update from current location' : 'Use current location for exact map pin'}
+            icon="location-outline"
+            disabled={busy}
+            onPress={useCurrentLocation}
+          />
+          {Number.isFinite(Number(form.latitude)) && Number.isFinite(Number(form.longitude)) && (
+            <Note>Pin: {Number(form.latitude).toFixed(6)}, {Number(form.longitude).toFixed(6)}</Note>
+          )}
+        </View>
+        {addressFields.map(key => (
           <Field
             key={key}
             label={key === 'notes' ? 'Landmark / Notes (optional)' : key.charAt(0).toUpperCase() + key.slice(1)}
@@ -2142,11 +2223,14 @@ export function CheckoutScreen({ navigation, route }) {
       <Card>
         <Text style={s.filterTitle}>ORDER SUMMARY</Text>
         {store.cartItems.map(item => (
-          <View key={item._id} style={s.checkoutItem}>
-            <Text style={s.checkoutItemName} numberOfLines={1}>{item.title} × {item.quantity}</Text>
-            <Text style={s.checkoutItemPrice}>{money((itemPrice(item) || 0) * item.quantity)}</Text>
-          </View>
-        ))}
+            <View key={item._id} style={[s.checkoutItem, { alignItems: 'center' }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.checkoutItemName} numberOfLines={2}>{item.title}</Text>
+                <Quantity item={item} compact />
+              </View>
+              <Text style={s.checkoutItemPrice}>{money((itemPrice(item) || 0) * item.quantity)}</Text>
+            </View>
+          ))}
         <View style={s.summaryDivider} />
         <View style={s.summaryRow}>
           <Text style={s.summaryLbl}>Product subtotal</Text>
@@ -2229,13 +2313,13 @@ export function CheckoutScreen({ navigation, route }) {
           <Text style={s.filterTitle}>PICKUP LOCATION</Text>
           <Text style={s.addrLine}>Apna Disposables</Text>
           <Note>Bhadra Cottage Industries</Note>
-          <Note>15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012</Note>
+          <Note>{STORE_ADDRESS}</Note>
           <Button
             secondary
             compact
             title="Open in Maps"
             icon="map-outline"
-            onPress={() => Linking.openURL('https://www.google.com/maps/search/?api=1&query=15-5-666%2F1%2C+Ashok+Bazar%2C+Afzal+Gunj%2C+Hyderabad+500012').catch(report)}
+            onPress={() => openStoreDirections().catch(report)}
           />
         </Card>
       )}
@@ -2422,6 +2506,7 @@ export function OrderDetailsScreen({ route, navigation }) {
     order.paymentStatus === 'paid' && order.paymentAttempt?.status === 'paid' &&
     ['pending', 'confirmed', 'inProcess'].includes(order.orderStatus) && !order.refund;
   const quote = order.deliveryQuote;
+  const isPickup = order.fulfillmentMethod === 'pickup';
   const pill = statusPillStyle(order.orderStatus);
   const canStartPaytm = order.paymentMethod === 'paytm' && order.orderStatus === 'pending' &&
     !['paid', 'review'].includes(order.paymentStatus) &&
@@ -2445,11 +2530,13 @@ export function OrderDetailsScreen({ route, navigation }) {
           <Text style={{ color: colors.dark, fontWeight: '800', fontSize: 18, marginBottom: 6 }}>
             Product subtotal: {money(order.totalAmount)}
           </Text>
-          <Note>{cod ? 'Cash on Delivery' : 'Paytm online payment'}</Note>
+          <Note>{cod ? 'Cash on Delivery' : 'Paytm online payment'} · {isPickup ? 'Store Pickup' : 'Home Delivery'}</Note>
           {order.orderStatus === 'cancelled' ? (
             <Note style={{ color: colors.red }}>This order has been cancelled. Do not make another payment.</Note>
           ) : (
-            <Note>Delivery within 1 business day, subject to order approval, stock, route and Porter availability.</Note>
+            <Note>{isPickup
+              ? 'Collect after your store pickup order is confirmed.'
+              : 'Delivery within 1 business day, subject to order approval, stock, route and Porter availability.'}</Note>
           )}
           <Button secondary compact title="Refresh order" icon="refresh-outline" disabled={busy} onPress={resource.load} />
         </Card>
@@ -2467,13 +2554,24 @@ export function OrderDetailsScreen({ route, navigation }) {
         </Card>
 
         <Card>
-          <Heading>{order.fulfillmentMethod === 'pickup' ? 'Pickup Details' : 'Delivery Details'}</Heading>
-          {order.fulfillmentMethod === 'pickup' ? (
+          <Heading>{isPickup ? 'Pickup Details' : 'Delivery Details'}</Heading>
+          {isPickup ? (
             <>
               <Text style={s.addrLine}>Apna Disposables</Text>
               <Note>Bhadra Cottage Industries</Note>
-              <Note>{order.fulfillment?.storeAddress || '15-5-666/1, Ashok Bazar, Afzal Gunj, Hyderabad, Telangana 500012'}</Note>
+              <Note>{order.fulfillment?.storeAddress || STORE_ADDRESS}</Note>
               <Note>Collect from the store after your order is confirmed.</Note>
+              <Button
+                secondary
+                compact
+                title="Open pickup directions"
+                icon="map-outline"
+                onPress={() => {
+                  const latitude = order.addressInfo?.latitude;
+                  const longitude = order.addressInfo?.longitude;
+                  openDirections({ address: STORE_ADDRESS, latitude, longitude }).catch(report);
+                }}
+              />
             </>
           ) : (
             <>
@@ -2483,13 +2581,13 @@ export function OrderDetailsScreen({ route, navigation }) {
             </>
           )}
           <Note>
-            {order.fulfillmentMethod === 'pickup'
+            {isPickup
               ? 'No delivery charge applies for store pickup.'
               : order.deliveryEstimate
               ? `Porter estimate: ${money(order.deliveryEstimate.amountPaise / 100)}. Final charge may differ.`
               : 'Porter charges are separate; an estimate appears once our team processes your order.'}
           </Note>
-          {quote && (
+          {!isPickup && quote && (
             <>
               <Note>
                 {validDeliveryQuote(order)
