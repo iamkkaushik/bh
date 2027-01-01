@@ -224,6 +224,17 @@ module.exports = function withPaytmSdk(config) {
         package: [{ $: { 'android:name': 'net.one97.paytm' } }],
       });
     }
+    manifest.queries.push({
+      intent: [{
+        action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }],
+        data: [{ $: { 'android:scheme': 'upi' } }],
+      }],
+      package: [
+        { $: { 'android:name': 'com.google.android.apps.nbu.paisa.user' } },
+        { $: { 'android:name': 'com.phonepe.app' } },
+        { $: { 'android:name': 'in.org.npci.upiapp' } },
+      ],
+    });
     return modConfig;
   });
 

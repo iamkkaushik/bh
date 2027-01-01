@@ -1649,6 +1649,7 @@ export function CartScreen({ navigation, route }) {
               <View style={{ flex: 1 }}>
                 <Text style={s.addrLine}>Pay online with Paytm</Text>
                 <Text style={s.radioSub}>UPI, cards and NetBanking are accepted. Cash on delivery is unavailable.</Text>
+                <Text style={[s.radioSub, { color: colors.green, fontWeight: '700' }]}>For fastest UPI payment, tap your UPI app instead of typing a UPI ID.</Text>
               </View>
             </View>
 
@@ -2388,6 +2389,7 @@ export function CheckoutScreen({ navigation, route }) {
         <View style={{ flex: 1 }}>
           <Text style={s.addrLine}>Pay online with Paytm</Text>
           <Text style={s.radioSub}>UPI, cards and NetBanking are accepted. Cash on delivery is unavailable.</Text>
+          <Text style={[s.radioSub, { color: colors.green, fontWeight: '700' }]}>For fastest UPI payment, tap your UPI app instead of typing a UPI ID.</Text>
         </View>
       </View>
 
