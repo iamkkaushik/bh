@@ -1419,7 +1419,7 @@ export function CartScreen({ navigation, route }) {
             />
           </View>
           <Heading style={{ marginTop: 12 }}>
-            {isPaid ? 'Payment Received!' : isFailed ? 'Payment Failed' : isBusyPay ? 'Processing Payment…' : 'Payment Pending'}
+            {isPaid ? 'Thank you for your order' : isFailed ? 'Payment Failed' : isBusyPay ? 'Processing Payment…' : 'Payment Pending'}
           </Heading>
           <Note style={{ textAlign: 'center' }}>{payState.message}</Note>
           <Text style={{ fontSize: 16, fontWeight: '800', color: colors.dark, marginVertical: 8 }}>
@@ -2229,7 +2229,7 @@ export function CheckoutScreen({ navigation, route }) {
             />
           </View>
           <Heading style={{ marginTop: 12 }}>
-            {isPaid ? 'Payment Received!' : isFailed ? 'Payment Failed' : isBusyPay ? 'Processing Payment…' : 'Payment Pending'}
+            {isPaid ? 'Thank you for your order' : isFailed ? 'Payment Failed' : isBusyPay ? 'Processing Payment…' : 'Payment Pending'}
           </Heading>
           <Note style={{ textAlign: 'center' }}>{payState.message}</Note>
           <Text style={{ fontSize: 16, fontWeight: '800', color: colors.dark, marginVertical: 8 }}>
