@@ -500,11 +500,18 @@ export function HomeScreen({ navigation }) {
   const { width: winWidth } = useWindowDimensions();
   const catalog = useCatalog();
   const catalogOptions = useCatalogOptions();
+  const coverResource = useRemote('/common/feature/get', false);
   const store = useCart();
   const [search, setSearch] = useState('');
   const [featuredLimit, setFeaturedLimit] = useState(DEFAULT_FEATURED_COUNT);
   const [bannerIdx, setBannerIdx] = useState(0);
   const bannerWidth = Math.max(260, winWidth - 28);
+  const coverImages = Array.isArray(coverResource.data)
+    ? coverResource.data.map(item => item.image).filter(Boolean)
+    : [];
+  const promotionItems = coverImages.length
+    ? coverImages.map((image, index) => ({ id: `cover-${index}`, image }))
+    : PROMO_BANNERS;
 
   const list = Array.isArray(catalog.data) ? catalog.data : [];
   const quickShop = useMemo(() => list.slice(0, 10), [list]);
@@ -690,34 +697,47 @@ export function HomeScreen({ navigation }) {
           contentContainerStyle={{ gap: 10, paddingRight: 4 }}
           onMomentumScrollEnd={e => {
             const idx = Math.round((e.nativeEvent?.contentOffset?.x || 0) / (bannerWidth + 10));
-            setBannerIdx(Math.max(0, Math.min(PROMO_BANNERS.length - 1, idx)));
+            setBannerIdx(Math.max(0, Math.min(promotionItems.length - 1, idx)));
           }}
         >
-          {PROMO_BANNERS.map(b => (
-            <View key={b.id} style={[s.promoBanner, { backgroundColor: b.bg, width: bannerWidth }]}>
+          {promotionItems.map(item => item.image ? (
+            <TouchableOpacity
+              key={item.id}
+              activeOpacity={0.9}
+              onPress={() => navigation.navigate('ProductList', { filterLabel: 'All Products' })}
+              style={{ width: bannerWidth }}
+            >
+              <Image
+                source={{ uri: item.image }}
+                style={{ width: bannerWidth, height: bannerWidth / 2.84, borderRadius: 16 }}
+                resizeMode="cover"
+              />
+            </TouchableOpacity>
+          ) : (
+            <View key={item.id} style={[s.promoBanner, { backgroundColor: item.bg, width: bannerWidth }]}>
               <View style={{ flex: 1 }}>
-                <View style={s.promoPill}><Text style={s.promoPillTxt}>{b.tag}</Text></View>
-                <Text style={[s.promoTitle, { color: b.color }]}>{b.title}</Text>
+                <View style={s.promoPill}><Text style={s.promoPillTxt}>{item.tag}</Text></View>
+                <Text style={[s.promoTitle, { color: item.color }]}>{item.title}</Text>
                 <TouchableOpacity
                   activeOpacity={0.8}
                   accessibilityRole="button"
-                  accessibilityLabel={b.btn}
-                  style={[s.promoBtn, { borderColor: b.color }]}
-                  onPress={() => navigation.navigate('ProductList', b.params)}
+                  accessibilityLabel={item.btn}
+                  style={[s.promoBtn, { borderColor: item.color }]}
+                  onPress={() => navigation.navigate('ProductList', item.params)}
                 >
-                  <Text style={[s.promoBtnTxt, { color: b.color }]}>{b.btn}</Text>
-                  <Ionicons name="arrow-forward" size={12} color={b.color} />
+                  <Text style={[s.promoBtnTxt, { color: item.color }]}>{item.btn}</Text>
+                  <Ionicons name="arrow-forward" size={12} color={item.color} />
                 </TouchableOpacity>
               </View>
-              <View style={[s.promoCircle, { backgroundColor: b.color + '22' }]}>
-                <Ionicons name={b.icon} size={34} color={b.color} />
+              <View style={[s.promoCircle, { backgroundColor: item.color + '22' }]}>
+                <Ionicons name={item.icon} size={34} color={item.color} />
               </View>
             </View>
           ))}
         </ScrollView>
         <View style={s.promoDots}>
-          {PROMO_BANNERS.map((b, i) => (
-            <View key={b.id} style={[s.promoDot, i === bannerIdx && s.promoDotActive]} />
+          {promotionItems.map((item, i) => (
+            <View key={item.id} style={[s.promoDot, i === bannerIdx && s.promoDotActive]} />
           ))}
         </View>
 
@@ -993,7 +1013,6 @@ export function ProductListScreen({ navigation, route }) {
             Sort &amp; Filter{extraFilterCount > 0 ? ` (${extraFilterCount})` : ''}
           </Text>
         </TouchableOpacity>
-        <Text style={s.countTxt}>{products.length} items</Text>
       </View>
 
       {extraFilterCount > 0 && (
