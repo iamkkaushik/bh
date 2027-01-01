@@ -15,6 +15,10 @@ function readCart(data) {
   return data.data.items.map(item => ({ ...item, _id: String(item.productId) }));
 }
 
+function cartKey(product) {
+  return `${product._id || product.productId}:${product.variantId || ''}`;
+}
+
 export function CartProvider({ children }) {
   const [user, setUser] = useState(null);
   const [cartItems, setItems] = useState([]);
@@ -44,7 +48,7 @@ export function CartProvider({ children }) {
     }
     if (!merge && saved.length) {
       merge = { ownerId: id, mergeId: Crypto.randomUUID(), items: saved.map(item =>
-        ({ productId: item._id, quantity: item.quantity })) };
+        ({ productId: item._id, quantity: item.quantity, ...(item.variantId ? { variantId: item.variantId } : {}) })) };
       await AsyncStorage.setItem(MERGE_KEY, JSON.stringify(merge));
     }
     let response;
@@ -207,43 +211,61 @@ export function CartProvider({ children }) {
     if (user) {
       requireAccountReady();
       cartDirty.current = true;
-      const response = await api('/shop/cart/add', { method: 'POST', body: { productId: product._id, quantity: amount } });
+      const response = await api('/shop/cart/add', { method: 'POST', body: {
+        productId: product._id,
+        quantity: amount,
+        ...(product.selectedVariant ? { variantId: product.selectedVariant.id } : {}),
+      } });
       setItems(readCart(response));
       cartDirty.current = false;
     } else {
-      const existing = cartItems.find(item => item._id === product._id);
-      const quantity = quantityValue(String((existing?.quantity || 0) + amount), product.totalStock);
-      await saveGuest(existing ? cartItems.map(item => item._id === product._id ? { ...item, quantity } : item) :
-        [...cartItems, { ...product, quantity }]);
+      const variant = product.selectedVariant;
+      const variantId = variant?.id || '';
+      const stock = variant?.stock ?? product.totalStock;
+      const existing = cartItems.find(item => cartKey(item) === cartKey({ ...product, variantId }));
+      const quantity = quantityValue(String((existing?.quantity || 0) + amount), stock);
+      const cartProduct = variant ? {
+        ...product,
+        variantId,
+        variantLabel: variant.label,
+        variantSku: variant.sku || '',
+        image: variant.image || product.image,
+        price: variant.price ?? product.price,
+        salePrice: variant.salePrice ?? product.salePrice,
+        totalStock: stock,
+      } : product;
+      await saveGuest(existing ? cartItems.map(item => cartKey(item) === cartKey(cartProduct) ? { ...item, quantity } : item) :
+        [...cartItems, { ...cartProduct, quantity }]);
     }
   });
 
-  const removeFromCart = id => run(async () => {
+  const removeFromCart = (id, variantId = '') => run(async () => {
+    const key = `${id}:${variantId}`;
     if (!initializationOk.current) throw new Error('Refresh your session before changing the cart.');
     if (user) {
       requireAccountReady();
       cartDirty.current = true;
-      setItems(readCart(await api(`/shop/cart/${user.id}/${id}`, { method: 'DELETE' })));
+      setItems(readCart(await api(`/shop/cart/${user.id}/${id}?variantId=${encodeURIComponent(variantId)}`, { method: 'DELETE' })));
       cartDirty.current = false;
-    } else await saveGuest(cartItems.filter(item => item._id !== id));
+    } else await saveGuest(cartItems.filter(item => cartKey(item) !== key));
   });
 
-  const updateQuantityDirect = (id, value) => run(async () => {
+  const updateQuantityDirect = (id, value, variantId = '') => run(async () => {
     if (!initializationOk.current) throw new Error('Refresh your session before changing the cart.');
-    const item = cartItems.find(product => product._id === id);
+    const item = cartItems.find(product => cartKey(product) === `${id}:${variantId}`);
     if (!item) throw new Error('This cart item is unavailable. Refresh your cart.');
     const quantity = quantityValue(String(value), item.totalStock);
     if (user) {
       requireAccountReady();
       cartDirty.current = true;
-      setItems(readCart(await api('/shop/cart/update-cart', { method: 'PUT', body: { productId: id, quantity } })));
+      setItems(readCart(await api('/shop/cart/update-cart', { method: 'PUT', body: { productId: id, quantity, variantId } })));
       cartDirty.current = false;
-    } else await saveGuest(cartItems.map(product => product._id === id ? { ...product, quantity } : product));
+    } else await saveGuest(cartItems.map(product => cartKey(product) === `${id}:${variantId}` ? { ...product, quantity } : product));
   });
 
-  const updateQuantity = (id, action) => {
-    const quantity = (cartItems.find(item => item._id === id)?.quantity || 0) + (action === 'plus' ? 1 : -1);
-    return quantity <= 0 ? removeFromCart(id) : updateQuantityDirect(id, quantity);
+  const updateQuantity = (id, action, variantId = '') => {
+    const quantity = (cartItems.find(item => cartKey(item) === `${id}:${variantId}`)?.quantity || 0) + (action === 'plus' ? 1 : -1);
+    return quantity <= 0 ? removeFromCart(id, variantId) : updateQuantityDirect(id, quantity, variantId);
   };
 
   const toggleFavorite = id => run(async () => {

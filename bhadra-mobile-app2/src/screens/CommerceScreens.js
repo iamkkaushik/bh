@@ -1168,6 +1168,10 @@ export function ProductDetailsScreen({ route, navigation }) {
   const id = route.params?.productId || route.params?.product?._id;
   const product = route.params?.product || catalog.data?.find(value => value._id === id);
   const liked = store.favorites?.includes(id);
+  const [selectedVariantId, setSelectedVariantId] = useState('');
+  useEffect(() => {
+    setSelectedVariantId(product?.variants?.[0]?.id || '');
+  }, [id]);
 
   const topBar = (
     <View style={[s.detailTopBar, { marginTop: Math.max(insets.top + 6, 18) }]}>
@@ -1206,18 +1210,28 @@ export function ProductDetailsScreen({ route, navigation }) {
     );
   }
 
-  const item = store.cartItems.find(value => value._id === id);
+  const selectedVariant = product.variants?.find(variant => variant.id === selectedVariantId) || product.variants?.[0];
+  const selectedProduct = selectedVariant ? {
+    ...product,
+    selectedVariant,
+    price: selectedVariant.price ?? product.price,
+    salePrice: selectedVariant.salePrice ?? product.salePrice,
+    totalStock: selectedVariant.stock,
+  } : product;
+  const item = store.cartItems.find(value =>
+    value._id === id && (value.variantId || '') === (selectedVariant?.id || '')
+  );
   const qty = item?.quantity || 1;
-  const currentPricing = pricing(product, qty);
-  const isOut = !(product.totalStock > 0);
+  const currentPricing = pricing(selectedProduct, qty);
+  const isOut = !(selectedProduct.totalStock > 0);
 
   return (
     <Page noPadding>
       <View style={{ paddingHorizontal: 14 }}>
         {topBar}
         <View style={s.detailHero}>
-          {getProductImage(product, 800) ? (
-            <Image source={{ uri: getProductImage(product, 800) }} style={s.detailImg} resizeMode="contain" />
+          {selectedVariant?.image || getProductImage(product, 800) ? (
+            <Image source={{ uri: selectedVariant?.image || getProductImage(product, 800) }} style={s.detailImg} resizeMode="contain" />
           ) : (
             <Ionicons name="cube-outline" size={56} color="#94a3b8" />
           )}
@@ -1230,6 +1244,44 @@ export function ProductDetailsScreen({ route, navigation }) {
             {!!product.material && <View style={s.pill}><Text style={s.pillTxt}>{titleCase(product.material)}</Text></View>}
           </View>
           <Text style={s.detailTitle}>{product.title}</Text>
+          {!!product.variants?.length && (
+            <View style={{ marginBottom: 14 }}>
+              <Text style={{ marginBottom: 8, color: colors.muted, fontSize: 12, fontWeight: '700' }}>
+                Option: {selectedVariant?.label}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {product.variants.map(variant => {
+                  const selected = variant.id === selectedVariant?.id;
+                  return (
+                    <TouchableOpacity
+                      key={variant.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      onPress={() => setSelectedVariantId(variant.id)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 7,
+                        borderRadius: 18,
+                        borderWidth: 1,
+                        borderColor: selected ? colors.green : '#e2e8f0',
+                        backgroundColor: selected ? '#ecfdf5' : '#fff',
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                      }}
+                    >
+                      {variant.color ? (
+                        <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: variant.color, borderWidth: 1, borderColor: '#cbd5e1' }} />
+                      ) : null}
+                      <Text style={{ color: selected ? colors.green : colors.dark, fontWeight: '700', fontSize: 12 }}>
+                        {variant.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
           <View style={s.detailPriceRow}>
             <Text style={s.detailPrice}>{money(currentPricing.price)}</Text>
             <Text style={s.detailUnit}> / {product.unitLabel || 'unit'}</Text>
@@ -1240,7 +1292,7 @@ export function ProductDetailsScreen({ route, navigation }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 }}>
             <Ionicons name={isOut ? 'close-circle' : 'checkmark-circle'} size={15} color={isOut ? colors.red : colors.green} />
             <Text style={{ fontSize: 13, fontWeight: '600', color: isOut ? colors.red : colors.green }}>
-              {isOut ? 'Currently out of stock' : `${product.totalStock} in stock`}
+              {isOut ? 'Currently out of stock' : `${selectedProduct.totalStock} in stock`}
             </Text>
           </View>
 
@@ -1251,7 +1303,7 @@ export function ProductDetailsScreen({ route, navigation }) {
               title={isOut ? 'Out of stock' : 'Add to Cart'}
               icon="cart-outline"
               disabled={store.busy || isOut || currentPricing.price === null}
-              onPress={() => store.addToCart(product).catch(() => {})}
+              onPress={() => store.addToCart(selectedProduct).catch(() => {})}
             />
           )}
         </Card>
@@ -1509,7 +1561,7 @@ export function CartScreen({ navigation, route }) {
         const unit = itemPrice(item);
         const tier = item.pricingTier || pricing(item, item.quantity).label;
         return (
-          <Card key={item._id} style={{ padding: 12 }}>
+          <Card key={`${item._id}-${item.variantId || 'default'}`} style={{ padding: 12 }}>
             <View style={s.cartRow}>
               <View style={s.cartImgBox}>
                 {getProductImage(item, 200) ? (
@@ -1521,8 +1573,9 @@ export function CartScreen({ navigation, route }) {
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                   <Text style={s.cartTitle} numberOfLines={2}>{item.title}</Text>
+                  {item.variantLabel ? <Text style={{ marginTop: 2, color: colors.green, fontSize: 11, fontWeight: '700' }}>Option: {item.variantLabel}</Text> : null}
                   <TouchableOpacity activeOpacity={0.65} accessibilityRole="button" accessibilityLabel={`Remove ${item.title}`}
-                    disabled={store.busy} onPress={() => store.removeFromCart(item._id).catch(() => {})} style={{ padding: 4 }}>
+                    disabled={store.busy} onPress={() => store.removeFromCart(item._id, item.variantId || '').catch(() => {})} style={{ padding: 4 }}>
                     <Ionicons name="trash-outline" size={18} color="#94a3b8" />
                   </TouchableOpacity>
                 </View>
@@ -2263,9 +2316,9 @@ export function CheckoutScreen({ navigation, route }) {
       <Card>
         <Text style={s.filterTitle}>ORDER SUMMARY</Text>
         {store.cartItems.map(item => (
-            <View key={item._id} style={[s.checkoutItem, { alignItems: 'center' }]}>
+            <View key={`${item._id}-${item.variantId || 'default'}`} style={[s.checkoutItem, { alignItems: 'center' }]}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.checkoutItemName} numberOfLines={2}>{item.title}</Text>
+                <Text style={s.checkoutItemName} numberOfLines={2}>{item.title}{item.variantLabel ? ` (${item.variantLabel})` : ''}</Text>
                 <Quantity item={item} compact />
               </View>
               <Text style={s.checkoutItemPrice}>{money((itemPrice(item) || 0) * item.quantity)}</Text>
@@ -2606,7 +2659,7 @@ export function OrderDetailsScreen({ route, navigation }) {
           {order.cartItems.map((item, index) => (
             <View key={index} style={s.checkoutItem}>
               <Text style={s.checkoutItemName} numberOfLines={2}>
-                {item.title} × {item.quantity}{item.pricingTier ? ` (${item.pricingTier})` : ''}
+                {item.title} × {item.quantity}{item.variantLabel ? ` · ${item.variantLabel}` : ''}{item.pricingTier ? ` (${item.pricingTier})` : ''}
               </Text>
               <Text style={s.checkoutItemPrice}>{money(Number(item.price) * item.quantity)}</Text>
             </View>

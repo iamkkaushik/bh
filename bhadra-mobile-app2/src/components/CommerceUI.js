@@ -143,7 +143,7 @@ export function Quantity({ item, compact }) {
   useEffect(() => setDraft(String(item.quantity)), [item.quantity]);
   async function commit() {
     if (draft === String(item.quantity)) return;
-    try { await updateQuantityDirect(item._id, draft); }
+    try { await updateQuantityDirect(item._id, draft, item.variantId || ''); }
     catch { setDraft(String(item.quantity)); }
   }
   return (
@@ -154,7 +154,7 @@ export function Quantity({ item, compact }) {
           accessibilityRole="button"
           accessibilityLabel={`Decrease ${item.title}`}
           disabled={busy}
-          onPress={() => updateQuantity(item._id, 'minus').catch(() => {})}
+          onPress={() => updateQuantity(item._id, 'minus', item.variantId || '').catch(() => {})}
           style={[ui.step, compact && ui.stepCompact]}
         >
           <Ionicons name="remove" size={compact ? 15 : 17} color={colors.green} />
@@ -175,7 +175,7 @@ export function Quantity({ item, compact }) {
           accessibilityRole="button"
           accessibilityLabel={`Increase ${item.title}`}
           disabled={busy}
-          onPress={() => updateQuantity(item._id, 'plus').catch(() => {})}
+          onPress={() => updateQuantity(item._id, 'plus', item.variantId || '').catch(() => {})}
           style={[ui.step, compact && ui.stepCompact]}
         >
           <Ionicons name="add" size={compact ? 15 : 17} color={colors.green} />
@@ -188,7 +188,8 @@ export function Quantity({ item, compact }) {
 
 export const ProductCard = memo(function ProductCard({ product, navigation, compact }) {
   const { cartItems, addToCart, favorites, toggleFavorite, busy } = useCart();
-  const item = cartItems.find(value => value._id === product._id);
+  const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
+  const item = hasVariants ? null : cartItems.find(value => value._id === product._id);
   const { price, label } = pricing(product, item?.quantity || 1);
   const image = getProductImage(product, 360);
   const isOut = !(product.totalStock > 0);
@@ -252,11 +253,15 @@ export const ProductCard = memo(function ProductCard({ product, navigation, comp
             accessibilityRole="button"
             accessibilityLabel={isOut ? 'Out of stock' : `Add ${product.title} to cart`}
             disabled={busy || isOut || price === null}
-            onPress={() => addToCart(product).catch(() => {})}
+            onPress={() => hasVariants
+              ? navigation.navigate('ProductDetails', { productId: product._id, product })
+              : addToCart(product).catch(() => {})}
             style={[ui.addBtn, compact && ui.addBtnCompact, (busy || isOut || price === null) && { opacity: 0.45 }]}
           >
             <Ionicons name="add" size={compact ? 14 : 16} color="#fff" />
-            <Text style={[ui.addBtnTxt, compact && { fontSize: 11 }]}>{isOut ? 'Out' : compact ? 'ADD' : 'Add to Cart'}</Text>
+            <Text style={[ui.addBtnTxt, compact && { fontSize: 11 }]}>
+              {isOut ? 'Out' : hasVariants ? 'Choose' : compact ? 'ADD' : 'Add to Cart'}
+            </Text>
           </TouchableOpacity>
         )}
       </View>
