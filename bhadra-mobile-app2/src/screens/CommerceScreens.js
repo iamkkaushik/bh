@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '../context/CartContext';
 import { api, STOREFRONT } from '../utils/api';
 import { fetchCatalogProducts, getCachedProducts } from '../utils/catalogCache';
-import { BRAND_LOGO, CATEGORY_CATALOG, findCategoryImage, MATERIAL_CATALOG } from '../utils/categoryAssets';
+import { BRAND_LOGO, findCategoryImage, MATERIAL_CATALOG } from '../utils/categoryAssets';
 import {
   cartTotal, filterProducts, itemPrice, paymentLabel, pricing, statusLabels, validDeliveryQuote,
 } from '../utils/commerce';
@@ -517,37 +517,57 @@ export function HomeScreen({ navigation }) {
   const quickShop = useMemo(() => list.slice(0, 10), [list]);
 
   const homeCategories = useMemo(() => {
-    const seen = new Set(CATEGORY_CATALOG.map(c => c.id.toLowerCase()));
-    const extra = (catalogOptions?.category || [])
-      .filter(opt => opt.isCustom && !seen.has(opt.id.toLowerCase()))
-      .map(opt => {
-        const match = findCategoryImage(opt.id);
-        return {
-          id: opt.id,
-          label: opt.label,
-          sub: 'New category',
-          image: match ? match.image : null,
-          bg: match ? match.bg : '#EBF7EE',
-        };
-      });
-    return [...CATEGORY_CATALOG, ...extra];
-  }, [catalogOptions?.category]);
+    const seen = new Set();
+    const optionLabels = new Map(
+      (catalogOptions?.category || []).map(option => [
+        String(option.id || '').trim().toLowerCase(),
+        option,
+      ])
+    );
+    return list.flatMap(product => {
+      const raw = String(product.category || '').trim();
+      const key = raw.toLowerCase();
+      if (!key || seen.has(key)) return [];
+      seen.add(key);
+      const option = optionLabels.get(key);
+      const match = findCategoryImage(raw);
+      return [{
+        id: option?.id || raw,
+        label: option?.label || titleCase(raw),
+        sub: match?.sub || 'View products',
+        image: match?.image || (option?.thumbnail ? { uri: option.thumbnail } : null),
+        bg: match?.bg || '#EBF7EE',
+      }];
+    });
+  }, [list, catalogOptions?.category]);
 
   const homeMaterials = useMemo(() => {
-    const seen = new Set(MATERIAL_CATALOG.map(m => m.id.toLowerCase()));
-    const extra = (catalogOptions?.material || [])
-      .filter(opt => opt.isCustom && !seen.has(opt.id.toLowerCase()))
-      .map(opt => ({
-        id: opt.id,
-        label: opt.label,
-        sub: 'Custom material',
-        icon: 'layers-outline',
-        bg: '#ECFDF5',
-        text: '#15803D',
-        border: '#BBF7D0',
-      }));
-    return [...MATERIAL_CATALOG, ...extra];
-  }, [catalogOptions?.material]);
+    const curated = new Map(MATERIAL_CATALOG.map(item => [item.id.toLowerCase(), item]));
+    const optionLabels = new Map(
+      (catalogOptions?.material || []).map(option => [
+        String(option.id || '').trim().toLowerCase(),
+        option,
+      ])
+    );
+    const seen = new Set();
+    return list.flatMap(product => {
+      const raw = String(product.material || '').trim();
+      const key = raw.toLowerCase();
+      if (!key || seen.has(key)) return [];
+      seen.add(key);
+      const option = optionLabels.get(key);
+      const match = curated.get(key);
+      return [{
+        id: option?.id || raw,
+        label: option?.label || titleCase(raw),
+        sub: match?.sub || 'Product material',
+        icon: match?.icon || 'layers-outline',
+        bg: match?.bg || '#ECFDF5',
+        text: match?.text || '#15803D',
+        border: match?.border || '#BBF7D0',
+      }];
+    });
+  }, [list, catalogOptions?.material]);
 
   const brands = useMemo(() => {
     const seen = new Set();
@@ -890,13 +910,6 @@ export function ProductListScreen({ navigation, route }) {
     }
     const seen = new Set();
     const result = [];
-    for (const cat of CATEGORY_CATALOG) {
-      const k = cat.id.toLowerCase();
-      if (!seen.has(k)) {
-        seen.add(k);
-        result.push(cat);
-      }
-    }
     for (const opt of catalogOptions?.category || []) {
       const k = String(opt.id || '').trim().toLowerCase();
       if (k && !seen.has(k)) {
@@ -933,13 +946,6 @@ export function ProductListScreen({ navigation, route }) {
   const allMaterials = useMemo(() => {
     const seen = new Set();
     const result = [];
-    for (const m of MATERIAL_CATALOG) {
-      const k = m.id.toLowerCase();
-      if (!seen.has(k)) {
-        seen.add(k);
-        result.push({ id: m.id, label: m.label });
-      }
-    }
     for (const opt of catalogOptions?.material || []) {
       const k = String(opt.id || '').trim().toLowerCase();
       if (k && !seen.has(k)) {
